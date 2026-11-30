@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import Booking, BookingStatus
+from .permissions import IsBookingTenant, IsBookingListingOwner
 from .serializers import BookingSerializer
 
 
@@ -40,7 +41,7 @@ class BookingViewSet(
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.user)
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsBookingTenant])
     def cancel(self, request, pk=None):
         booking = self.get_object()
         if booking.status not in [BookingStatus.PENDING, BookingStatus.CONFIRMED]:
@@ -59,7 +60,7 @@ class BookingViewSet(
         booking.save(update_fields=['status', 'cancelled_at', 'updated_at'])
         return Response(self.get_serializer(booking).data)
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsBookingListingOwner])
     def confirm(self, request, pk=None):
         booking = self.get_object()
 
@@ -73,7 +74,7 @@ class BookingViewSet(
         booking.save(update_fields=['status', 'updated_at'])
         return Response(self.get_serializer(booking).data)
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsBookingListingOwner])
     def reject(self, request, pk=None):
         booking = self.get_object()  
 

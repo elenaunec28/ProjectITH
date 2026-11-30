@@ -14,7 +14,7 @@ MAX_RATING = 5
 class Review(models.Model):
     booking = models.OneToOneField(
         Booking,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='review',
         verbose_name=_('booking'),
     )

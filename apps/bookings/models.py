@@ -94,6 +94,14 @@ class Booking(models.Model):
     def __str__(self):
         return f'Booking #{self.pk} ({self.start_date} – {self.end_date})'
 
+    def get_overlapping_bookings(self):
+        return Booking.objects.filter(
+            listing_id=self.listing_id,
+            status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED],
+            start_date__lt=self.end_date,
+            end_date__gt=self.start_date,
+        )
+
     def clean(self):
         super().clean()
 
@@ -117,18 +125,11 @@ class Booking(models.Model):
         if self.listing.owner_id == self.tenant_id:
             errors.append(_('You cannot book your own listing.'))
 
-        overlapping = Booking.objects.filter(
-            listing_id=self.listing_id,
-            status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED],
-            start_date__lt=self.end_date,
-            end_date__gt=self.start_date,
-        )
-        if overlapping.exists():
+        if self.get_overlapping_bookings().exists():
             errors.append(_('These dates are already booked.'))
 
         if errors:
             raise ValidationError(errors)
-
 
     def calculate_total_price(self):
         nights = (self.end_date - self.start_date).days

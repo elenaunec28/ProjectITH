@@ -2,6 +2,7 @@ from rest_framework import mixins, viewsets
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 
 from .models import Review
+from .permissions import IsReviewAuthorOrReadOnly
 from .serializers import ReviewSerializer
 
 
@@ -9,10 +10,11 @@ class ReviewViewSet(
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
     serializer_class = ReviewSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticatedOrReadOnly, IsReviewAuthorOrReadOnly]
 
     def get_queryset(self):
         queryset = Review.objects.select_related('booking__tenant')

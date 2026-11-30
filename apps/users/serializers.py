@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth import password_validation
 from rest_framework import serializers
 from django.utils.translation import gettext_lazy as _
 
@@ -7,13 +7,23 @@ User = get_user_model()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, validators=[validate_password])
+    password = serializers.CharField(write_only=True)
     password_confirm = serializers.CharField(write_only=True)
 
     class Meta:
         model = User
         fields = ['id', 'username', 'email', 'first_name', 'last_name', 'password', 'password_confirm']
         read_only_fields = ['id']
+
+    def validate_password(self, value):
+        user = User(
+            email=self.initial_data.get('email'),
+            username=self.initial_data.get('username'),
+            first_name=self.initial_data.get('first_name'),
+            last_name=self.initial_data.get('last_name'),
+        )
+        password_validation.validate_password(value, user=user)
+        return value
 
     def validate_email(self, value):
         value = value.strip().lower()

@@ -24,3 +24,11 @@ class ListingSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['id', 'is_active', 'created_at', 'updated_at']
+
+
+class ListingDetailSerializer(ListingSerializer):
+    avg_rating = serializers.FloatField(read_only=True)
+    reviews_count = serializers.IntegerField(read_only=True)
+
+    class Meta(ListingSerializer.Meta):
+        fields = ListingSerializer.Meta.fields + ['avg_rating', 'reviews_count']

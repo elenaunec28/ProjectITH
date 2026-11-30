@@ -1,29 +1,42 @@
-from django.db.models import ProtectedError, Q
+from django.db.models import Avg, Count, Q
+from django.db.models.functions import Round
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from rest_framework import status, viewsets
+from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
 from apps.analytics.models import ViewHistory
+from apps.bookings.models import BookingStatus
 
 from .models import Listing
-from .serializers import ListingSerializer
+from .permissions import IsListingOwnerOrReadOnly
+from .serializers import ListingDetailSerializer, ListingSerializer
 
 
 class ListingViewSet(viewsets.ModelViewSet):
-    serializer_class = ListingSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticatedOrReadOnly, IsListingOwnerOrReadOnly]
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return ListingDetailSerializer
+        return ListingSerializer
 
     def get_queryset(self):
         queryset = Listing.objects.select_related('owner')
+
+        if self.action == 'retrieve':
+            queryset = queryset.annotate(
+                avg_rating=Round(Avg('bookings__review__rating'), 1),
+                reviews_count=Count('bookings__review'),
+            )
+
         user = self.request.user
         if user.is_authenticated:
             return queryset.filter(Q(is_active=True) | Q(owner=user))
         return queryset.filter(is_active=True)
-
-    def perform_create(self, serializer):
-        serializer.save(owner=self.request.user)
 
     def retrieve(self, request, *args, **kwargs):
         listing = self.get_object()
@@ -33,14 +46,19 @@ class ListingViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(listing).data)
 
-    def destroy(self, request, *args, **kwargs):
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
-            return Response(
-                {'detail': _('This listing has bookings and cannot be deleted. Deactivate it instead.')},
-                status=status.HTTP_400_BAD_REQUEST,
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+    def perform_destroy(self, instance):
+        has_active_bookings = instance.bookings.filter(
+            status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED],
+            end_date__gte=timezone.localdate(),
+        ).exists()
+        if has_active_bookings:
+            raise ValidationError(
+                _('This listing has active bookings and cannot be deleted. Deactivate it instead.')
             )
+        instance.delete()
 
     @action(detail=True, methods=['post'])
     def toggle_active(self, request, pk=None):
