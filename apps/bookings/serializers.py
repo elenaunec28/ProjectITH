@@ -1,13 +1,12 @@
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
-from django.db import transaction
 
 from .models import Booking
-from apps.listings.models import Listing
 
 
 class BookingSerializer(serializers.ModelSerializer):
+    """Booking of a listing for specific dates. The tenant is the current user;
+    total price is calculated automatically."""
     listing_title = serializers.CharField(source='listing.title', read_only=True)
     tenant_name = serializers.CharField(source='tenant.username', read_only=True)
 
@@ -36,16 +35,10 @@ class BookingSerializer(serializers.ModelSerializer):
                 {'end_date': _('Check-out date must be after check-in date.')}
             )
 
-        Booking(tenant=self.context['request'].user, **attrs).clean()
+        booking = Booking(tenant=self.context['request'].user, **attrs)
+        errors = booking.get_validation_errors(check_overlap=False)
+        if errors:
+            raise serializers.ValidationError(errors)
+
         return attrs
 
-    def create(self, validated_data):
-        with transaction.atomic():
-            Listing.objects.select_for_update().get(pk=validated_data['listing'].pk)
-
-            booking = Booking(**validated_data)
-            if booking.get_overlapping_bookings().exists():
-                raise serializers.ValidationError(_('These dates are already booked.'))
-
-            booking.save()
-            return booking

@@ -6,6 +6,7 @@ from .models import Review
 
 
 class ReviewSerializer(serializers.ModelSerializer):
+    """Review and rating for a completed booking. One review per booking."""
     author_name = serializers.CharField(source='booking.tenant.username', read_only=True)
     listing = serializers.IntegerField(source='booking.listing_id', read_only=True)
 

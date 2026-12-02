@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -5,11 +6,13 @@ from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError
 
 from .models import Booking, BookingStatus
 from .permissions import IsBookingTenant, IsBookingListingOwner
 from .serializers import BookingSerializer
 
+from apps.listings.models import Listing
 
 class BookingViewSet(
     mixins.CreateModelMixin,
@@ -17,6 +20,8 @@ class BookingViewSet(
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
+    """Bookings where the current user is the tenant or the listing owner.
+    Use ?state=active or ?state=completed to filter."""
     serializer_class = BookingSerializer
     permission_classes = [IsAuthenticated]
 
@@ -39,10 +44,22 @@ class BookingViewSet(
         return queryset
 
     def perform_create(self, serializer):
-        serializer.save(tenant=self.request.user)
+        listing_id = serializer.validated_data['listing'].pk
+
+        with transaction.atomic():
+            listing = Listing.objects.select_for_update().filter(pk=listing_id).first()
+            if listing is None or not listing.is_active:
+                raise ValidationError(_('This listing is not available.'))
+
+            booking = Booking(tenant=self.request.user, **serializer.validated_data)
+            if booking.get_overlapping_bookings().exists():
+                raise ValidationError(_('These dates are already booked.'))
+
+            serializer.save(tenant=self.request.user)
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsBookingTenant])
     def cancel(self, request, pk=None):
+        """Cancel the booking. Only the tenant can cancel, and only before the check-in date."""
         booking = self.get_object()
         if booking.status not in [BookingStatus.PENDING, BookingStatus.CONFIRMED]:
             return Response(
@@ -62,6 +79,7 @@ class BookingViewSet(
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsBookingListingOwner])
     def confirm(self, request, pk=None):
+        """Confirm a pending booking. Only the listing owner can confirm."""
         booking = self.get_object()
 
         if booking.status != BookingStatus.PENDING:
@@ -76,6 +94,7 @@ class BookingViewSet(
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsBookingListingOwner])
     def reject(self, request, pk=None):
+        """Reject a pending booking. Only the listing owner can reject."""
         booking = self.get_object()  
 
         if booking.status != BookingStatus.PENDING:

@@ -7,6 +7,7 @@ User = get_user_model()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
+    """New user registration. Login is by email; username, first name and last name are required."""
     password = serializers.CharField(write_only=True)
     password_confirm = serializers.CharField(write_only=True)
 
@@ -48,6 +49,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    """Current user's profile. Email cannot be changed."""
     class Meta:
         model = User
         fields = ['id','username', 'email', 'first_name', 'last_name']

@@ -12,6 +12,7 @@ from .serializers import PopularSearchSerializer
 
 
 class PopularSearchesView(APIView):
+    """Top 10 most popular search keywords."""
     permission_classes = [AllowAny]
 
     def get(self, request):
@@ -26,6 +27,7 @@ class PopularSearchesView(APIView):
 
 
 class PopularListingsView(generics.ListAPIView):
+    """Active listings sorted by number of views."""
     serializer_class = ListingSerializer
     permission_classes = [AllowAny]
 

@@ -13,6 +13,8 @@ class ReviewViewSet(
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
+    """Reviews of listings. Use ?listing=<id> to get reviews of one listing.
+    Only the author can delete a review."""
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticatedOrReadOnly, IsReviewAuthorOrReadOnly]
 

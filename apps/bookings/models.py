@@ -102,6 +102,30 @@ class Booking(models.Model):
             end_date__gt=self.start_date,
         )
 
+    def get_validation_errors(self, check_overlap=True):
+        errors = []
+        today = timezone.localdate()
+
+        if self.start_date < today:
+            errors.append(_('Check-in date cannot be in the past.'))
+
+        if self.start_date > today + MAX_BOOKING_HORIZON:
+            errors.append(
+                _('Bookings can be made no more than %(days)s days in advance.')
+                % {'days': MAX_BOOKING_HORIZON.days}
+            )
+
+        if not self.listing.is_active:
+            errors.append(_('This listing is not available.'))
+
+        if self.listing.owner_id == self.tenant_id:
+            errors.append(_('You cannot book your own listing.'))
+
+        if check_overlap and self.get_overlapping_bookings().exists():
+            errors.append(_('These dates are already booked.'))
+
+        return errors
+
     def clean(self):
         super().clean()
 
@@ -110,24 +134,7 @@ class Booking(models.Model):
         if not (self.listing_id and self.start_date and self.end_date):
             return
 
-        errors = []
-
-        if self.start_date < timezone.localdate():
-            errors.append(_('Check-in date cannot be in the past.'))
-
-        if self.start_date > timezone.localdate() + MAX_BOOKING_HORIZON:
-            errors.append(_('Bookings can be made no more than %(days)s days in advance.')
-                % {'days': MAX_BOOKING_HORIZON.days})
-
-        if not self.listing.is_active:
-            errors.append(_('This listing is not available.'))
-
-        if self.listing.owner_id == self.tenant_id:
-            errors.append(_('You cannot book your own listing.'))
-
-        if self.get_overlapping_bookings().exists():
-            errors.append(_('These dates are already booked.'))
-
+        errors = self.get_validation_errors()
         if errors:
             raise ValidationError(errors)
 

@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Avg, Count, Q
 from django.db.models.functions import Round
 from django.utils import timezone
@@ -8,16 +9,22 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
-from apps.analytics.models import ViewHistory
+from apps.analytics.models import ViewHistory, SearchHistory
 from apps.bookings.models import BookingStatus
 
 from .models import Listing
 from .permissions import IsListingOwnerOrReadOnly
 from .serializers import ListingDetailSerializer, ListingSerializer
-
+from .filters import ListingFilter
 
 class ListingViewSet(viewsets.ModelViewSet):
+    """Property listings: search, filter and sort;
+    owners can create, edit, delete and deactivate their own listings."""
     permission_classes = [IsAuthenticatedOrReadOnly, IsListingOwnerOrReadOnly]
+    filterset_class = ListingFilter
+    search_fields = ['title', 'description']
+    ordering_fields = ['price', 'created_at', 'views_count', 'reviews_count']
+    ordering = ['-created_at']
 
     def get_serializer_class(self):
         if self.action == 'retrieve':
@@ -27,7 +34,12 @@ class ListingViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = Listing.objects.select_related('owner')
 
-        if self.action == 'retrieve':
+        if self.action == 'list':
+            queryset = queryset.annotate(
+                views_count=Count('views', distinct=True),
+                reviews_count=Count('bookings__review', distinct=True),
+            )
+        elif self.action == 'retrieve':
             queryset = queryset.annotate(
                 avg_rating=Round(Avg('bookings__review__rating'), 1),
                 reviews_count=Count('bookings__review'),
@@ -38,7 +50,18 @@ class ListingViewSet(viewsets.ModelViewSet):
             return queryset.filter(Q(is_active=True) | Q(owner=user))
         return queryset.filter(is_active=True)
 
+    def list(self, request, *args, **kwargs):
+        """List active listings with search, filters and sorting. Search keywords are saved to the search history."""
+        keyword = request.query_params.get('search', '').strip()
+        if keyword and 'page' not in request.query_params:
+            SearchHistory.objects.create(
+                keyword=keyword,
+                user=request.user if request.user.is_authenticated else None,
+            )
+        return super().list(request, *args, **kwargs)
+
     def retrieve(self, request, *args, **kwargs):
+        """Get listing details with average rating. Each request is saved to the view history."""
         listing = self.get_object()
         ViewHistory.objects.create(
             listing=listing,
@@ -50,18 +73,23 @@ class ListingViewSet(viewsets.ModelViewSet):
         serializer.save(owner=self.request.user)
 
     def perform_destroy(self, instance):
-        has_active_bookings = instance.bookings.filter(
-            status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED],
-            end_date__gte=timezone.localdate(),
-        ).exists()
-        if has_active_bookings:
-            raise ValidationError(
-                _('This listing has active bookings and cannot be deleted. Deactivate it instead.')
-            )
-        instance.delete()
+        with transaction.atomic():
+            Listing.objects.select_for_update().get(pk=instance.pk)
+
+            has_active_bookings = instance.bookings.filter(
+                status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED],
+                end_date__gte=timezone.localdate(),
+            ).exists()
+            if has_active_bookings:
+                raise ValidationError(
+                    _('This listing has active bookings and cannot be deleted. Deactivate it instead.')
+                )
+
+            instance.delete()
 
     @action(detail=True, methods=['post'])
     def toggle_active(self, request, pk=None):
+        """Activate or deactivate the listing. Only the owner can do this."""
         listing = self.get_object()
         listing.is_active = not listing.is_active
         listing.save(update_fields=['is_active', 'updated_at'])
@@ -69,6 +97,7 @@ class ListingViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
     def my(self, request):
+        """List all listings of the current user, including inactive ones."""
         listings = Listing.objects.filter(owner=request.user)
         page = self.paginate_queryset(listings)
         serializer = self.get_serializer(page, many=True)
