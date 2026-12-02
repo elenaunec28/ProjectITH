@@ -18,6 +18,11 @@ class ReviewViewSet(
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticatedOrReadOnly, IsReviewAuthorOrReadOnly]
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['request'] = self.request
+        return context
+
     def get_queryset(self):
         queryset = Review.objects.select_related('booking__tenant')
         listing_id = self.request.query_params.get('listing')

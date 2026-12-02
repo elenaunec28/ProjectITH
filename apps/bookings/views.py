@@ -25,6 +25,11 @@ class BookingViewSet(
     serializer_class = BookingSerializer
     permission_classes = [IsAuthenticated]
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['request'] = self.request
+        return context
+
     def get_queryset(self):
         user = self.request.user
         queryset = Booking.objects.select_related('listing', 'tenant').filter(
