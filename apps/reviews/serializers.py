@@ -1,8 +1,9 @@
+from django.utils import timezone
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from .models import Review
+from .models import Review, REVIEW_PERIOD
 
 
 class ReviewSerializer(serializers.ModelSerializer):
@@ -16,12 +17,16 @@ class ReviewSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at']
 
     def validate_booking(self, booking):
+        if self.instance is not None and booking != self.instance.booking:
+            raise serializers.ValidationError(_('The booking of a review cannot be changed.'))
         if booking.tenant_id != self.context['request'].user.id:
             raise serializers.ValidationError(_('You can review only your own bookings.'))
         return booking
 
     def validate(self, attrs):
         if self.instance is not None:
+            if self.instance.booking.end_date + REVIEW_PERIOD < timezone.localdate():
+                raise serializers.ValidationError(_('The review can no longer be edited.'))
             return attrs
 
         review = Review(**attrs)

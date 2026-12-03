@@ -1,8 +1,12 @@
+from datetime import timedelta
+
+from django.core.management import call_command
+from django.utils import timezone
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.bookings.models import Booking, BookingStatus
+from apps.bookings.models import Booking, BookingStatus, PENDING_RESPONSE_TIME
 from apps.core.test_utils import create_booking, create_listing, create_user, days_from_today
 
 
@@ -71,6 +75,25 @@ class BookingCreateTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
+    def test_expired_request_does_not_block_dates(self):
+        old = create_booking(self.tenant, self.listing, start_in=10, nights=3)
+        Booking.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - PENDING_RESPONSE_TIME - timedelta(hours=1)
+        )
+        response = self.book(start_in=10, nights=3)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_expire_command(self):
+        old = create_booking(self.tenant, self.listing, start_in=10, nights=3)
+        Booking.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - PENDING_RESPONSE_TIME - timedelta(hours=1)
+        )
+        call_command('expire_bookings')
+        old.refresh_from_db()
+
+        self.assertEqual(old.status, BookingStatus.EXPIRED)
+
 
 class BookingActionTests(APITestCase):
 
@@ -118,10 +141,38 @@ class BookingActionTests(APITestCase):
         self.assertEqual(self.booking.status, BookingStatus.CANCELLED)
         self.assertIsNotNone(self.booking.cancelled_at)
 
-    def test_owner_cannot_cancel(self):
+    def test_owner_cannot_cancel_pending(self):
         response = self.action('cancel', self.owner)
 
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_owner_can_cancel_confirmed(self):
+        self.booking.status = BookingStatus.CONFIRMED
+        self.booking.save()
+        response = self.action('cancel', self.owner)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_cannot_confirm_after_checkin_date(self):
+        self.booking.start_date = days_from_today(-1)
+        self.booking.save()
+        response = self.action('confirm', self.owner)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_cannot_confirm_expired_request(self):
+        Booking.objects.filter(pk=self.booking.pk).update(
+            created_at=timezone.now() - PENDING_RESPONSE_TIME - timedelta(hours=1)
+        )
+        response = self.action('confirm', self.owner)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_cannot_confirm_cancelled_booking(self):
+        self.action('cancel', self.tenant)
+        response = self.action('confirm', self.owner)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_stranger_cannot_see_booking(self):
         self.client.force_authenticate(self.stranger)

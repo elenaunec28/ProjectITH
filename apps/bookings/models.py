@@ -10,6 +10,7 @@ from apps.listings.models import Listing
 
 
 MAX_BOOKING_HORIZON = timedelta(days=360)
+PENDING_RESPONSE_TIME = timedelta(hours=48)
 
 
 class BookingStatus(models.TextChoices):
@@ -17,6 +18,16 @@ class BookingStatus(models.TextChoices):
     CONFIRMED = 'confirmed', _('Confirmed')
     REJECTED = 'rejected', _('Rejected')
     CANCELLED = 'cancelled', _('Cancelled')
+    EXPIRED = 'expired', _('Expired')
+
+def blocking_bookings_q():
+    """Bookings that occupy dates: confirmed ones and pending ones that can still be answered."""
+    pending_cutoff = timezone.now() - PENDING_RESPONSE_TIME
+    return Q(status=BookingStatus.CONFIRMED) | Q(
+        status=BookingStatus.PENDING,
+        created_at__gt=pending_cutoff,
+        start_date__gte=timezone.localdate(),
+    )
 
 
 class Booking(models.Model):
@@ -94,10 +105,19 @@ class Booking(models.Model):
     def __str__(self):
         return f'Booking #{self.pk} ({self.start_date} – {self.end_date})'
 
+    @property
+    def is_pending_expired(self):
+        if self.status != BookingStatus.PENDING:
+            return False
+        return (
+                self.start_date < timezone.localdate()
+                or self.created_at <= timezone.now() - PENDING_RESPONSE_TIME
+        )
+
     def get_overlapping_bookings(self):
         return Booking.objects.filter(
+            blocking_bookings_q(),
             listing_id=self.listing_id,
-            status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED],
             start_date__lt=self.end_date,
             end_date__gt=self.start_date,
         )

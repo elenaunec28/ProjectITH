@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -9,6 +11,8 @@ from apps.bookings.models import Booking
 
 MIN_RATING = 1
 MAX_RATING = 5
+
+REVIEW_PERIOD = timedelta(days=30)
 
 
 class Review(models.Model):
@@ -40,10 +44,16 @@ class Review(models.Model):
         return f'Review #{self.pk} ({self.rating}/{MAX_RATING})'
 
     def clean(self):
-        if self._state.adding and self.booking_id:
-            from apps.bookings.models import BookingStatus
+        super().clean()
+        if not (self._state.adding and self.booking_id):
+            return
 
-            if self.booking.status != BookingStatus.CONFIRMED:
-                raise ValidationError(_('Only confirmed bookings can be reviewed.'))
-            if self.booking.end_date > timezone.localdate():
-                raise ValidationError(_('You can review only after your stay.'))
+        from apps.bookings.models import BookingStatus
+
+        today = timezone.localdate()
+        if self.booking.status != BookingStatus.CONFIRMED:
+            raise ValidationError(_('Only confirmed bookings can be reviewed.'))
+        if self.booking.end_date > today:
+            raise ValidationError(_('You can review only after your stay.'))
+        if self.booking.end_date + REVIEW_PERIOD < today:
+            raise ValidationError(_('The review period for this booking has ended.'))

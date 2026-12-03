@@ -10,7 +10,7 @@ from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnl
 from rest_framework.response import Response
 
 from apps.analytics.models import ViewHistory, SearchHistory
-from apps.bookings.models import BookingStatus
+from apps.bookings.models import BookingStatus, blocking_bookings_q
 
 from .models import Listing
 from .permissions import IsListingOwnerOrReadOnly
@@ -61,12 +61,14 @@ class ListingViewSet(viewsets.ModelViewSet):
         return super().list(request, *args, **kwargs)
 
     def retrieve(self, request, *args, **kwargs):
-        """Get listing details with average rating. Each request is saved to the view history."""
         listing = self.get_object()
-        ViewHistory.objects.create(
-            listing=listing,
-            user=request.user if request.user.is_authenticated else None,
-        )
+        user = request.user
+        is_owner = user.is_authenticated and listing.owner_id == user.id
+        if not is_owner:
+            ViewHistory.objects.create(
+                listing=listing,
+                user=user if user.is_authenticated else None,
+            )
         return Response(self.get_serializer(listing).data)
 
     def perform_create(self, serializer):
@@ -77,7 +79,7 @@ class ListingViewSet(viewsets.ModelViewSet):
             Listing.objects.select_for_update().get(pk=instance.pk)
 
             has_active_bookings = instance.bookings.filter(
-                status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED],
+                blocking_bookings_q(),
                 end_date__gte=timezone.localdate(),
             ).exists()
             if has_active_bookings:

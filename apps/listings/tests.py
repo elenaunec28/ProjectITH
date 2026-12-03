@@ -138,6 +138,11 @@ class ListingDetailTests(APITestCase):
         self.assertEqual(response.data['avg_rating'], 4.5)
         self.assertEqual(response.data['reviews_count'], 2)
 
+    def test_owner_view_is_not_counted(self):
+        self.client.force_authenticate(self.owner)
+        self.client.get(self.url)
+
+        self.assertEqual(ViewHistory.objects.count(), 0)
 
 class ListingFilterTests(APITestCase):
 

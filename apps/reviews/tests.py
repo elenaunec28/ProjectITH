@@ -60,25 +60,40 @@ class ReviewTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_can_delete_and_write_new_review(self):
-        review_id = self.post_review(self.past_booking, self.tenant).data['id']
-
-        delete_response = self.client.delete(reverse('review-detail', args=[review_id]))
-        new_response = self.post_review(self.past_booking, self.tenant, rating=4)
-
-        self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertEqual(new_response.status_code, status.HTTP_201_CREATED)
-
-    def test_other_user_cannot_delete_review(self):
-        review = Review.objects.create(booking=self.past_booking, rating=5)
-        self.client.force_authenticate(self.stranger)
-        response = self.client.delete(reverse('review-detail', args=[review.pk]))
-
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-
     def test_anyone_can_read_reviews_of_listing(self):
         Review.objects.create(booking=self.past_booking, rating=5)
         response = self.client.get(self.url, {'listing': self.listing.pk})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['count'], 1)
+
+    def test_author_cannot_delete_review(self):
+        review = Review.objects.create(booking=self.past_booking, rating=5)
+        self.client.force_authenticate(self.tenant)
+        response = self.client.delete(reverse('review-detail', args=[review.pk]))
+
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def test_author_can_edit_review(self):
+        review = Review.objects.create(booking=self.past_booking, rating=5)
+        self.client.force_authenticate(self.tenant)
+        response = self.client.patch(reverse('review-detail', args=[review.pk]), {'rating': 4})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        review.refresh_from_db()
+        self.assertEqual(review.rating, 4)
+
+    def test_other_user_cannot_edit_review(self):
+        review = Review.objects.create(booking=self.past_booking, rating=5)
+        self.client.force_authenticate(self.stranger)
+        response = self.client.patch(reverse('review-detail', args=[review.pk]), {'rating': 1})
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_cannot_review_after_review_period(self):
+        old_booking = create_booking(
+            self.tenant, self.listing, start_in=-60, status=BookingStatus.CONFIRMED,
+        )
+        response = self.post_review(old_booking, self.tenant)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

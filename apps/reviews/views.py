@@ -10,11 +10,11 @@ class ReviewViewSet(
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
-    mixins.DestroyModelMixin,
+    mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Reviews of listings. Use ?listing=<id> to get reviews of one listing.
-    Only the author can delete a review."""
+    """Reviews of listings. Use ?listing=<id> to filter.
+    Reviews cannot be deleted; the author can edit a review within 30 days after check-out."""
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticatedOrReadOnly, IsReviewAuthorOrReadOnly]
 
