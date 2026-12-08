@@ -6,7 +6,7 @@ from apps.bookings.models import PENDING_RESPONSE_TIME, Booking, BookingStatus
 
 
 class Command(BaseCommand):
-    help = 'Mark pending bookings that were not answered in time as expired.'
+    help = 'Переводит заявки без ответа в статус expired.'
 
     def handle(self, *args, **options):
         cutoff = timezone.now() - PENDING_RESPONSE_TIME

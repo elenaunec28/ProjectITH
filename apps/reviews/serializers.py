@@ -7,7 +7,8 @@ from .models import Review, REVIEW_PERIOD
 
 
 class ReviewSerializer(serializers.ModelSerializer):
-    """Review and rating for a completed booking. One review per booking."""
+    """Отзыв и оценка к завершённому бронированию. Один отзыв на бронирование;
+    удалить нельзя, редактировать можно 30 дней после выезда."""
     author_name = serializers.CharField(source='booking.tenant.username', read_only=True)
     listing = serializers.IntegerField(source='booking.listing_id', read_only=True)
 

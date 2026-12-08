@@ -21,7 +21,7 @@ class BookingStatus(models.TextChoices):
     EXPIRED = 'expired', _('Expired')
 
 def blocking_bookings_q():
-    """Bookings that occupy dates: confirmed ones and pending ones that can still be answered."""
+    """Брони, которые занимают даты: подтверждённые и ожидающие, на которые ещё можно ответить."""
     pending_cutoff = timezone.now() - PENDING_RESPONSE_TIME
     return Q(status=BookingStatus.CONFIRMED) | Q(
         status=BookingStatus.PENDING,

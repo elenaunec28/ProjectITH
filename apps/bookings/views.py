@@ -20,8 +20,8 @@ class BookingViewSet(
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Bookings where the current user is the tenant or the listing owner.
-    Use ?state=active or ?state=completed to filter."""
+    """Бронирования, где текущий пользователь — арендатор или владелец объявления.
+    Фильтр: ?state=active или ?state=completed."""
     serializer_class = BookingSerializer
     permission_classes = [IsAuthenticated]
 
@@ -68,7 +68,8 @@ class BookingViewSet(
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsBookingParticipant])
     def cancel(self, request, pk=None):
-        """Cancel the booking before check-in. The tenant can cancel pending or confirmed bookings, the owner only confirmed ones."""
+        """Отменить бронирование до дня заезда. Арендатор может отменить ожидающее или подтверждённое,
+        владелец — только подтверждённое."""
         with transaction.atomic():
             booking = self.get_locked_booking()
             is_tenant = booking.tenant_id == request.user.id
@@ -87,7 +88,8 @@ class BookingViewSet(
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsBookingListingOwner])
     def confirm(self, request, pk=None):
-        """Confirm a pending booking. Only the listing owner, only before check-in and within the response time."""
+        """Подтвердить ожидающее бронирование. Только владелец объявления,
+        до даты заезда и в течение 48 часов после заявки."""
         with transaction.atomic():
             booking = self.get_locked_booking()
 
@@ -105,7 +107,7 @@ class BookingViewSet(
 
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsBookingListingOwner])
     def reject(self, request, pk=None):
-        """Reject a pending booking. Only the listing owner can reject."""
+        """Отклонить ожидающее бронирование. Только владелец объявления."""
         with transaction.atomic():
             booking = self.get_locked_booking()
 

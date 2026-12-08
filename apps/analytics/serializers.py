@@ -2,6 +2,6 @@ from rest_framework import serializers
 
 
 class PopularSearchSerializer(serializers.Serializer):
-    """Search keyword and how many times it was searched."""
+    """Поисковый запрос и сколько раз его искали."""
     keyword = serializers.CharField()
     count = serializers.IntegerField()

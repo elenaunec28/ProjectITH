@@ -20,7 +20,7 @@ class ReviewTests(APITestCase):
         self.url = reverse('review-list')
 
     def post_review(self, booking, user, rating=5):
-        self.client.force_authenticate(user)
+        self.client.force_login(user)
         return self.client.post(self.url, {'booking': booking.pk, 'rating': rating, 'text': 'Great!'})
 
     def test_tenant_can_review_after_stay(self):
@@ -69,14 +69,14 @@ class ReviewTests(APITestCase):
 
     def test_author_cannot_delete_review(self):
         review = Review.objects.create(booking=self.past_booking, rating=5)
-        self.client.force_authenticate(self.tenant)
+        self.client.force_login(self.tenant)
         response = self.client.delete(reverse('review-detail', args=[review.pk]))
 
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
     def test_author_can_edit_review(self):
         review = Review.objects.create(booking=self.past_booking, rating=5)
-        self.client.force_authenticate(self.tenant)
+        self.client.force_login(self.tenant)
         response = self.client.patch(reverse('review-detail', args=[review.pk]), {'rating': 4})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -85,7 +85,7 @@ class ReviewTests(APITestCase):
 
     def test_other_user_cannot_edit_review(self):
         review = Review.objects.create(booking=self.past_booking, rating=5)
-        self.client.force_authenticate(self.stranger)
+        self.client.force_login(self.stranger)
         response = self.client.patch(reverse('review-detail', args=[review.pk]), {'rating': 1})
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

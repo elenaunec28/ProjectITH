@@ -5,7 +5,7 @@ from .models import Listing
 
 class ListingSerializer(serializers.ModelSerializer):
     owner_name = serializers.CharField(source='owner.username', read_only=True)
-    """Property listing. The owner is set automatically to the current user."""
+    """Объявление о жилье. Владельцем автоматически становится текущий пользователь."""
 
     class Meta:
         model = Listing
@@ -28,7 +28,7 @@ class ListingSerializer(serializers.ModelSerializer):
 
 
 class ListingDetailSerializer(ListingSerializer):
-    """Full listing details with average rating and number of reviews."""
+    """Полная информация об объявлении со средним рейтингом и количеством отзывов."""
     avg_rating = serializers.FloatField(read_only=True)
     reviews_count = serializers.IntegerField(read_only=True)
 

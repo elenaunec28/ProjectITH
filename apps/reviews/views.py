@@ -13,8 +13,8 @@ class ReviewViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Reviews of listings. Use ?listing=<id> to filter.
-    Reviews cannot be deleted; the author can edit a review within 30 days after check-out."""
+    """Отзывы об объявлениях. Фильтр: ?listing=<id>.
+    Удалить отзыв нельзя; автор может отредактировать его в течение 30 дней после выезда."""
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticatedOrReadOnly, IsReviewAuthorOrReadOnly]
 

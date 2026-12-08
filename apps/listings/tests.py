@@ -31,7 +31,7 @@ class ListingPermissionTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_create_sets_current_user_as_owner(self):
-        self.client.force_authenticate(self.other)
+        self.client.force_login(self.other)
         data = {
             'title': 'Studio in Munich',
             'description': 'Small and bright',
@@ -47,7 +47,7 @@ class ListingPermissionTests(APITestCase):
         self.assertEqual(listing.owner, self.other)
 
     def test_price_must_be_positive(self):
-        self.client.force_authenticate(self.owner)
+        self.client.force_login(self.owner)
         data = {
             'title': 'Free flat', 'description': 'x', 'city': 'Berlin',
             'price': '0', 'rooms': 1, 'property_type': 'studio',
@@ -57,7 +57,7 @@ class ListingPermissionTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_owner_can_update(self):
-        self.client.force_authenticate(self.owner)
+        self.client.force_login(self.owner)
         response = self.client.patch(self.detail_url, {'title': 'New title'})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -65,13 +65,13 @@ class ListingPermissionTests(APITestCase):
         self.assertEqual(self.listing.title, 'New title')
 
     def test_non_owner_cannot_update(self):
-        self.client.force_authenticate(self.other)
+        self.client.force_login(self.other)
         response = self.client.patch(self.detail_url, {'title': 'Hacked'})
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_owner_can_toggle_active(self):
-        self.client.force_authenticate(self.owner)
+        self.client.force_login(self.owner)
         response = self.client.post(reverse('listing-toggle-active', args=[self.listing.pk]))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -79,7 +79,7 @@ class ListingPermissionTests(APITestCase):
         self.assertFalse(self.listing.is_active)
 
     def test_non_owner_cannot_toggle_active(self):
-        self.client.force_authenticate(self.other)
+        self.client.force_login(self.other)
         response = self.client.post(reverse('listing-toggle-active', args=[self.listing.pk]))
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -88,16 +88,16 @@ class ListingPermissionTests(APITestCase):
         self.listing.is_active = False
         self.listing.save()
 
-        self.client.force_authenticate(self.other)
+        self.client.force_login(self.other)
         other_ids = [item['id'] for item in self.client.get(self.list_url).data['results']]
-        self.client.force_authenticate(self.owner)
+        self.client.force_login(self.owner)
         owner_ids = [item['id'] for item in self.client.get(self.list_url).data['results']]
 
         self.assertNotIn(self.listing.pk, other_ids)
         self.assertIn(self.listing.pk, owner_ids)
 
     def test_delete_is_soft(self):
-        self.client.force_authenticate(self.owner)
+        self.client.force_login(self.owner)
         response = self.client.delete(self.detail_url)
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
@@ -106,7 +106,7 @@ class ListingPermissionTests(APITestCase):
 
     def test_cannot_delete_listing_with_active_booking(self):
         create_booking(self.other, self.listing)
-        self.client.force_authenticate(self.owner)
+        self.client.force_login(self.owner)
         response = self.client.delete(self.detail_url)
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -139,7 +139,7 @@ class ListingDetailTests(APITestCase):
         self.assertEqual(response.data['reviews_count'], 2)
 
     def test_owner_view_is_not_counted(self):
-        self.client.force_authenticate(self.owner)
+        self.client.force_login(self.owner)
         self.client.get(self.url)
 
         self.assertEqual(ViewHistory.objects.count(), 0)

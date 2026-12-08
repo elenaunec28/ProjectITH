@@ -17,11 +17,11 @@ class BookingCreateTests(APITestCase):
         self.tenant = create_user(email='boris@mail.de', username='boris')
         self.listing = create_listing(self.owner)
         self.url = reverse('booking-list')
-        self.client.force_authenticate(self.tenant)
+        self.client.force_login(self.tenant)
 
     def book(self, start_in, nights=3, user=None):
         if user:
-            self.client.force_authenticate(user)
+            self.client.force_login(user)
         return self.client.post(self.url, {
             'listing': self.listing.pk,
             'start_date': days_from_today(start_in).isoformat(),
@@ -105,7 +105,7 @@ class BookingActionTests(APITestCase):
         self.booking = create_booking(self.tenant, self.listing)
 
     def action(self, name, user):
-        self.client.force_authenticate(user)
+        self.client.force_login(user)
         return self.client.post(reverse(f'booking-{name}', args=[self.booking.pk]))
 
     def test_owner_can_confirm(self):
@@ -175,7 +175,7 @@ class BookingActionTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_stranger_cannot_see_booking(self):
-        self.client.force_authenticate(self.stranger)
+        self.client.force_login(self.stranger)
         response = self.client.get(reverse('booking-detail', args=[self.booking.pk]))
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
@@ -192,7 +192,7 @@ class BookingListTests(APITestCase):
             self.tenant, listing, start_in=-10, status=BookingStatus.CONFIRMED,
         )
         self.url = reverse('booking-list')
-        self.client.force_authenticate(self.tenant)
+        self.client.force_login(self.tenant)
 
     def result_ids(self, state):
         return [item['id'] for item in self.client.get(self.url, {'state': state}).data['results']]

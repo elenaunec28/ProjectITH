@@ -5,8 +5,8 @@ from .models import Booking
 
 
 class BookingSerializer(serializers.ModelSerializer):
-    """Booking of a listing for specific dates. The tenant is the current user;
-    total price is calculated automatically."""
+    """Бронирование объявления на даты. Арендатором становится текущий пользователь,
+    стоимость считается автоматически."""
     listing_title = serializers.CharField(source='listing.title', read_only=True)
     tenant_name = serializers.CharField(source='tenant.username', read_only=True)
 

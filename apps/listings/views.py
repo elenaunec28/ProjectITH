@@ -18,8 +18,8 @@ from .serializers import ListingDetailSerializer, ListingSerializer
 from .filters import ListingFilter
 
 class ListingViewSet(viewsets.ModelViewSet):
-    """Property listings: search, filter and sort;
-    owners can create, edit, delete and deactivate their own listings."""
+    """Объявления о жилье. Смотреть и искать может любой;
+    создавать — вошедший пользователь; изменять, удалять и выключать — только владелец."""
     permission_classes = [IsAuthenticatedOrReadOnly, IsListingOwnerOrReadOnly]
     filterset_class = ListingFilter
     search_fields = ['title', 'description']
@@ -51,7 +51,8 @@ class ListingViewSet(viewsets.ModelViewSet):
         return queryset.filter(is_active=True)
 
     def list(self, request, *args, **kwargs):
-        """List active listings with search, filters and sorting. Search keywords are saved to the search history."""
+        """Список активных объявлений с поиском, фильтрами и сортировкой.
+        Поисковые запросы сохраняются в историю."""
         keyword = request.query_params.get('search', '').strip()
         if keyword and 'page' not in request.query_params:
             SearchHistory.objects.create(
@@ -61,6 +62,7 @@ class ListingViewSet(viewsets.ModelViewSet):
         return super().list(request, *args, **kwargs)
 
     def retrieve(self, request, *args, **kwargs):
+        """Объявление со средним рейтингом. Просмотр сохраняется в историю, кроме просмотров владельца."""
         listing = self.get_object()
         user = request.user
         is_owner = user.is_authenticated and listing.owner_id == user.id
@@ -91,7 +93,7 @@ class ListingViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def toggle_active(self, request, pk=None):
-        """Activate or deactivate the listing. Only the owner can do this."""
+        """Включить или выключить объявление. Только владелец."""
         listing = self.get_object()
         listing.is_active = not listing.is_active
         listing.save(update_fields=['is_active', 'updated_at'])
@@ -99,7 +101,7 @@ class ListingViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
     def my(self, request):
-        """List all listings of the current user, including inactive ones."""
+        """Все объявления текущего пользователя, включая неактивные."""
         listings = Listing.objects.filter(owner=request.user)
         page = self.paginate_queryset(listings)
         serializer = self.get_serializer(page, many=True)

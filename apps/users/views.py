@@ -7,7 +7,7 @@ from .serializers import RegisterSerializer, UserSerializer
 
 
 class RegisterView(generics.CreateAPIView):
-    """Register a new user account."""
+    """Регистрация нового аккаунта. Не больше 5 регистраций в час с одного IP."""
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -15,13 +15,13 @@ class RegisterView(generics.CreateAPIView):
 
 
 class LoginView(TokenObtainPairView):
-    """Log in with email and password. Returns access and refresh tokens."""
+    """Вход по email и паролю. Возвращает access- и refresh-токены. Не больше 5 попыток в минуту."""
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'login'
 
 
 class MeView(generics.RetrieveUpdateAPIView):
-    """View and update the current user's profile."""
+    """Просмотр и изменение профиля текущего пользователя."""
     serializer_class = UserSerializer
     permission_classes = [IsAuthenticated]
 
