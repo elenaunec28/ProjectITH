@@ -144,6 +144,13 @@ class ListingDetailTests(APITestCase):
 
         self.assertEqual(ViewHistory.objects.count(), 0)
 
+    def test_repeated_views_are_counted_once(self):
+        self.client.get(self.url)
+        self.client.get(self.url)
+        self.client.get(self.url)
+
+        self.assertEqual(ViewHistory.objects.filter(listing=self.listing).count(), 1)
+
 class ListingFilterTests(APITestCase):
 
     def setUp(self):

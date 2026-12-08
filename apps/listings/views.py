@@ -67,10 +67,7 @@ class ListingViewSet(viewsets.ModelViewSet):
         user = request.user
         is_owner = user.is_authenticated and listing.owner_id == user.id
         if not is_owner:
-            ViewHistory.objects.create(
-                listing=listing,
-                user=user if user.is_authenticated else None,
-            )
+            ViewHistory.record(listing, request)
         return Response(self.get_serializer(listing).data)
 
     def perform_create(self, serializer):

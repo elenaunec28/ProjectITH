@@ -1,8 +1,14 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from apps.listings.models import Listing
+
+
+VIEW_COUNT_INTERVAL = timedelta(days=1)
 
 
 class SearchHistory(models.Model):
@@ -49,6 +55,7 @@ class ViewHistory(models.Model):
         verbose_name=_('listing'),
     )
     viewed_at = models.DateTimeField(_('viewed at'), auto_now_add=True)
+    ip_address = models.GenericIPAddressField(_('IP address'), null=True, blank=True)
 
     class Meta:
         verbose_name = _('listing view')
@@ -60,3 +67,22 @@ class ViewHistory(models.Model):
 
     def __str__(self):
         return f'View #{self.pk} of listing {self.listing_id}'
+
+    @classmethod
+    def record(cls, listing, request):
+        """Просмотр сохраняется в историю, кроме просмотров владельца
+        и повторных просмотров тем же посетителем за короткое время."""
+        user = request.user if request.user.is_authenticated else None
+        ip_address = request.META.get('REMOTE_ADDR')
+
+        recent_views = cls.objects.filter(
+            listing=listing,
+            viewed_at__gte=timezone.now() - VIEW_COUNT_INTERVAL,
+        )
+        if user:
+            recent_views = recent_views.filter(user=user)
+        else:
+            recent_views = recent_views.filter(user__isnull=True, ip_address=ip_address)
+
+        if not recent_views.exists():
+            cls.objects.create(listing=listing, user=user, ip_address=ip_address)
